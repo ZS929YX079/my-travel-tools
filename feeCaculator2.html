@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅費結算計算機</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16241f;
+    --paper:#e9e2ce;
+    --paper-light:#f2ede0;
+    --brass:#a9803f;
+    --brass-dark:#8a6830;
+    --teal:#2f6f62;
+    --teal-light:#dce9e5;
+    --rust:#9c4a34;
+    --rust-light:#f0ded7;
+    --line:#c9bfa3;
+    --ink-soft:#5b6862;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:transparent;
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--ink);
+  }
+  .wrap{
+    display:flex;
+    min-height:600px;
+    background:var(--paper-light);
+    border:1px solid var(--line);
+  }
+  /* Sidebar */
+  .sidebar{
+    width:220px;
+    flex-shrink:0;
+    background:var(--ink);
+    color:var(--paper-light);
+    padding:24px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .sidebar h1{
+    font-family:'Fraunces', serif;
+    font-size:20px;
+    font-weight:600;
+    margin:0 0 4px 0;
+    letter-spacing:0.02em;
+  }
+  .sidebar .sub{
+    font-size:11px;
+    color:#a6b3ac;
+    margin-bottom:8px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+  .trip-list{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    flex:1;
+    overflow-y:auto;
+  }
+  .trip-item{
+    padding:10px 12px;
+    border-radius:2px;
+    cursor:pointer;
+    font-size:13.5px;
+    border-left:3px solid transparent;
+    color:#cdd6d1;
+    transition:background .15s;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:6px;
+  }
+  .trip-item:hover{ background:rgba(255,255,255,0.06); }
+  .trip-item.active{
+    background:rgba(255,255,255,0.1);
+    border-left-color:var(--brass);
+    color:#fff;
+    font-weight:500;
+  }
+  .trip-item .trip-actions{ display:flex; align-items:center; gap:5px; flex-shrink:0; }
+  .trip-item .edit, .trip-item .del{
+    background:none; border:none; cursor:pointer; font:inherit; font-size:12px; padding:2px 4px; opacity:0;
+  }
+  .trip-item .edit{ color:#cdd6d1; }
+  .trip-item .del{
+    opacity:0;
+    color:#e3b7a8;
+    font-size:12px;
+    padding:2px 4px;
+  }
+  .trip-item:hover .del, .trip-item:hover .edit{ opacity:0.7; }
+  .trip-item .del:hover, .trip-item .edit:hover{ opacity:1; }
+  .add-trip{
+    display:flex;
+    gap:6px;
+    margin-top:8px;
+  }
+  .add-trip input{
+    flex:1;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.15);
+    color:#fff;
+    padding:8px;
+    font-size:12.5px;
+    border-radius:2px;
+  }
+  .add-trip input::placeholder{ color:#8a978f; }
+  .add-trip button, .btn{
+    background:var(--brass);
+    color:#fff;
+    border:none;
+    padding:8px 12px;
+    font-size:12.5px;
+    font-weight:500;
+    border-radius:2px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .add-trip button:hover, .btn:hover{ background:var(--brass-dark); }
+
+  /* Main */
+  .main{
+    flex:1;
+    padding:28px 32px;
+    overflow-y:auto;
+    max-height:640px;
+  }
+  .empty-state{
+    text-align:center;
+    padding:80px 20px;
+    color:var(--ink-soft);
+  }
+  .empty-state h2{ font-family:'Fraunces', serif; font-weight:600; }
+
+  .trip-name-edit{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .trip-name-edit input{ font:inherit; font-size:22px; font-weight:600; color:var(--ink); background:#fff; border:1px solid var(--line); padding:5px 8px; min-width:180px; max-width:100%; }
+  .trip-name-edit button{ background:var(--brass); color:#fff; border:0; padding:7px 10px; cursor:pointer; font-size:12px; }
+  .trip-name-edit .cancel-edit{ background:#777; }
+  .trip-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:10px;
+    margin-bottom:20px;
+  }
+  .trip-header h2{
+    font-family:'Fraunces', serif;
+    font-size:26px;
+    font-weight:600;
+    margin:0;
+  }
+  .trip-header .eyebrow{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--brass-dark);
+    font-weight:600;
+  }
+
+  .section{ margin-bottom:28px; }
+  .section-title{
+    font-family:'Fraunces', serif;
+    font-size:15px;
+    font-weight:600;
+    margin:0 0 10px 0;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .section-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:var(--line);
+  }
+
+  /* Participants */
+  .people-row{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .chip{
+    background:var(--teal-light);
+    color:var(--teal);
+    padding:5px 10px;
+    border-radius:20px;
+    font-size:12.5px;
+    font-weight:500;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .chip .x{ cursor:pointer; opacity:0.6; font-size:11px; }
+  .chip .x:hover{ opacity:1; }
+  .inline-form{ display:flex; gap:8px; }
+  .inline-form input, .inline-form select{
+    padding:8px 10px;
+    border:1px solid var(--line);
+    border-radius:2px;
+    font-size:13px;
+    background:#fff;
+    font-family:inherit;
+  }
+
+  /* Expense form */
+  .expense-form{
+    background:#fff;
+    border:1px solid var(--line);
+    padding:16px;
+    border-radius:3px;
+  }
+  .form-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr 1fr 1fr;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .form-grid label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    color:var(--ink-soft);
+    display:block;
+    margin-bottom:4px;
+  }
+  .form-grid input, .form-grid select{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid var(--line);
+    border-radius:2px;
+    font-size:13.5px;
+    font-family:inherit;
+  }
+  .split-box{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    padding:10px 0;
+    border-top:1px solid var(--line);
+    margin-top:6px;
+  }
+  .split-box label{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    font-size:13px;
+    cursor:pointer;
+  }
+  .split-actions{ margin-left:auto; display:flex; gap:8px; }
+  .link-btn{
+    background:none;
+    border:none;
+    color:var(--brass-dark);
+    font-size:11.5px;
+    cursor:pointer;
+    text-decoration:underline;
+    padding:0;
+  }
+  .submit-row{ display:flex; justify-content:flex-end; margin-top:12px; }
+
+  /* Expense list */
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th{
+    text-align:left;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    color:var(--ink-soft);
+    padding:8px 10px;
+    border-bottom:1px solid var(--ink);
+  }
+  td{
+    padding:10px;
+    border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  tr:hover td{ background:rgba(0,0,0,0.015); }
+  .cat-tag{
+    font-size:11px;
+    padding:2px 8px;
+    border-radius:10px;
+    font-weight:500;
+    white-space:nowrap;
+  }
+  .amt{ font-family:'IBM Plex Mono', monospace; font-weight:500; text-align:right; }
+  .del-row{ color:var(--rust); cursor:pointer; opacity:0.5; font-size:12px; }
+  .del-row:hover{ opacity:1; }
+  .split-list{ font-size:12px; color:var(--ink-soft); }
+
+  /* Category summary */
+  .cat-summary{ display:flex; flex-direction:column; gap:8px; }
+  .cat-bar-row{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .cat-label{ width:70px; flex-shrink:0; }
+  .cat-track{ flex:1; height:10px; background:var(--paper); border-radius:6px; overflow:hidden; }
+  .cat-fill{ height:100%; border-radius:6px; }
+  .cat-amt{ width:90px; text-align:right; font-family:'IBM Plex Mono', monospace; flex-shrink:0; }
+
+  /* Balances & settlement */
+  .balance-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));
+    gap:10px;
+  }
+  .balance-card{
+    padding:12px 14px;
+    border-radius:3px;
+    border:1px solid var(--line);
+  }
+  .balance-card .name{ font-weight:600; font-size:13.5px; margin-bottom:2px; }
+  .balance-card .val{ font-family:'IBM Plex Mono', monospace; font-size:15px; }
+  .balance-card.pos{ background:var(--teal-light); border-color:var(--teal); }
+  .balance-card.pos .val{ color:var(--teal); }
+  .balance-card.neg{ background:var(--rust-light); border-color:var(--rust); }
+  .balance-card.neg .val{ color:var(--rust); }
+  .balance-card.zero{ background:var(--paper-light); }
+  .balance-card .hint{ font-size:11px; color:var(--ink-soft); margin-top:2px; }
+
+  .settlement-list{ display:flex; flex-direction:column; gap:8px; }
+  .settle-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:#fff;
+    border:1px solid var(--line);
+    padding:12px 16px;
+    border-radius:3px;
+    font-size:14px;
+  }
+  .settle-row .from{ font-weight:600; color:var(--rust); }
+  .settle-row .to{ font-weight:600; color:var(--teal); }
+  .settle-row .arrow{ color:var(--brass-dark); font-size:16px; }
+  .settle-row .amount{
+    margin-left:auto;
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:600;
+    font-size:15px;
+  }
+  .all-settled{
+    text-align:center;
+    padding:24px;
+    color:var(--teal);
+    font-family:'Fraunces', serif;
+    font-size:15px;
+  }
+  .empty-note{ color:var(--ink-soft); font-size:13px; padding:8px 0; }
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sidebar">
+    <div>
+      <div class="sub">旅費結算</div>
+      <h1>我的旅程帳本</h1>
+    </div>
+    <div class="trip-list" id="tripList"></div>
+    <div class="add-trip">
+      <input id="newTripName" placeholder="例：2026/04 泰國清邁" />
+      <button onclick="addTrip()">新增</button>
+    </div>
+  </div>
+  <div class="main" id="main"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'travel-ledger-data';
+let state = { trips: {}, activeTripId: null };
+let pendingDeleteTripId = null;
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+// Uses Claude's window.storage when available (in-chat / embedded via claude.ai),
+// otherwise falls back to the browser's localStorage (e.g. when hosted on GitHub Pages
+// or opened as a downloaded local file). This makes the tool work either way.
+const hasClaudeStorage = () => (typeof window.storage !== 'undefined' && window.storage !== null);
+
+async function storageGet(key){
+  if(hasClaudeStorage()){
+    try{ return await window.storage.get(key); }catch(e){ return null; }
+  }
+  try{
+    const v = localStorage.getItem(key);
+    return v ? { value: v } : null;
+  }catch(e){ return null; }
+}
+
+async function storageSet(key, value){
+  if(hasClaudeStorage()){
+    try{ await window.storage.set(key, value); }catch(e){ console.error('Storage save failed', e); }
+    return;
+  }
+  try{ localStorage.setItem(key, value); }catch(e){ console.error('localStorage save failed', e); }
+}
+
+async function loadState(){
+  const res = await storageGet(STORAGE_KEY);
+  if(res && res.value){
+    try{ state = JSON.parse(res.value); }catch(e){ /* corrupt data, start fresh */ }
+  }
+  if(!state.trips) state.trips = {};
+  if(!state.activeTripId){
+    const ids = Object.keys(state.trips);
+    state.activeTripId = ids.length ? ids[0] : null;
+  }
+  render();
+}
+
+async function saveState(){
+  await storageSet(STORAGE_KEY, JSON.stringify(state));
+}
+
+const CATEGORIES = [
+  {key:'飲食', color:'#2f6f62'},
+  {key:'交通', color:'#a9803f'},
+  {key:'住宿', color:'#6b5b95'},
+  {key:'娛樂', color:'#c46b4f'},
+  {key:'購物', color:'#4f7fae'},
+  {key:'其他', color:'#8a8478'}
+];
+function catColor(name){
+  const c = CATEGORIES.find(c=>c.key===name);
+  return c ? c.color : '#8a8478';
+}
+
+function addTrip(){
+  const input = document.getElementById('newTripName');
+  const name = input.value.trim();
+  if(!name) return;
+  const id = uid();
+  state.trips[id] = { name, participants: [], expenses: [] };
+  state.activeTripId = id;
+  input.value = '';
+  saveState();
+  render();
+}
+
+function deleteTrip(id, ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  const trip = state.trips[id];
+  if(!trip) return;
+  // Two-step in-page confirmation works even when browser dialogs are blocked.
+  if(pendingDeleteTripId !== id){
+    pendingDeleteTripId = id;
+    renderSidebar();
+    return;
+  }
+  delete state.trips[id];
+  pendingDeleteTripId = null;
+  const ids = Object.keys(state.trips);
+  state.activeTripId = ids.length ? ids[0] : null;
+  saveState();
+  render();
+}
+
+function cancelDeleteTrip(ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  pendingDeleteTripId = null;
+  renderSidebar();
+}
+
+function renameTrip(id, ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  const trip = state.trips[id];
+  if(!trip) return;
+  const nextName = window.prompt('請輸入新的帳本名稱：', trip.name);
+  if(nextName === null) return;
+  const name = nextName.trim();
+  if(!name){ alert('帳本名稱不能為空白'); return; }
+  trip.name = name;
+  saveState();
+  render();
+}
+
+function selectTrip(id){
+  state.activeTripId = id;
+  render();
+}
+
+function addParticipant(tripId){
+  const input = document.getElementById('newParticipant');
+  const name = input.value.trim();
+  if(!name) return;
+  const trip = state.trips[tripId];
+  if(trip.participants.includes(name)){ input.value=''; return; }
+  trip.participants.push(name);
+  input.value = '';
+  saveState();
+  render();
+}
+
+function removeParticipant(tripId, name){
+  const trip = state.trips[tripId];
+  trip.participants = trip.participants.filter(p=>p!==name);
+  trip.expenses.forEach(e=>{
+    if(e.payer===name) e.payer = '';
+    e.splitAmong = e.splitAmong.filter(p=>p!==name);
+  });
+  saveState();
+  render();
+}
+
+function toggleAllSplit(tripId, check){
+  const trip = state.trips[tripId];
+  const boxes = document.querySelectorAll('.split-checkbox');
+  boxes.forEach(b=>{ b.checked = check; });
+}
+
+function submitExpense(tripId){
+  const trip = state.trips[tripId];
+  const item = document.getElementById('expItem').value.trim();
+  const amount = parseFloat(document.getElementById('expAmount').value);
+  const category = document.getElementById('expCategory').value;
+  const payer = document.getElementById('expPayer').value;
+  const boxes = document.querySelectorAll('.split-checkbox:checked');
+  const splitAmong = Array.from(boxes).map(b=>b.value);
+
+  if(!item || isNaN(amount) || amount<=0 || !payer || splitAmong.length===0){
+    alert('請完整填寫項目、金額、付款人，並至少勾選一位需負擔的人');
+    return;
+  }
+  trip.expenses.push({
+    id: uid(), item, amount, category, payer, splitAmong,
+    date: new Date().toISOString().slice(0,10)
+  });
+  document.getElementById('expItem').value='';
+  document.getElementById('expAmount').value='';
+  saveState();
+  render();
+}
+
+function deleteExpense(tripId, expId){
+  const trip = state.trips[tripId];
+  trip.expenses = trip.expenses.filter(e=>e.id!==expId);
+  saveState();
+  render();
+}
+
+function computeBalances(trip){
+  const bal = {};
+  trip.participants.forEach(p=> bal[p]=0);
+  trip.expenses.forEach(e=>{
+    if(!(e.payer in bal)) bal[e.payer]=0;
+    bal[e.payer]+=e.amount;
+    const share = e.amount / e.splitAmong.length;
+    e.splitAmong.forEach(p=>{
+      if(!(p in bal)) bal[p]=0;
+      bal[p]-=share;
+    });
+  });
+  return bal;
+}
+
+function computeSettlement(balances){
+  const creditors=[], debtors=[];
+  Object.entries(balances).forEach(([name,val])=>{
+    const rounded = Math.round(val*100)/100;
+    if(rounded > 0.005) creditors.push({name, amt:rounded});
+    else if(rounded < -0.005) debtors.push({name, amt:-rounded});
+  });
+  creditors.sort((a,b)=>b.amt-a.amt);
+  debtors.sort((a,b)=>b.amt-a.amt);
+  const transfers=[];
+  let i=0,j=0;
+  while(i<debtors.length && j<creditors.length){
+    const d=debtors[i], c=creditors[j];
+    const amt = Math.min(d.amt, c.amt);
+    transfers.push({from:d.name, to:c.name, amount:Math.round(amt*100)/100});
+    d.amt -= amt; c.amt -= amt;
+    if(d.amt<0.01) i++;
+    if(c.amt<0.01) j++;
+  }
+  return transfers;
+}
+
+function render(){
+  renderSidebar();
+  renderMain();
+}
+
+function renderSidebar(){
+  const list = document.getElementById('tripList');
+  const ids = Object.keys(state.trips);
+  if(ids.length===0){
+    list.innerHTML = '<div style="color:#8a978f;font-size:12.5px;padding:8px 0;">尚未新增旅程</div>';
+    return;
+  }
+  list.innerHTML = ids.map(id=>{
+    const t = state.trips[id];
+    const active = id===state.activeTripId ? 'active' : '';
+    return `<div class="trip-item ${active}" onclick="selectTrip('${id}')">
+      <span>${escapeHtml(t.name)}</span>
+      <span class="trip-actions">
+        <button type="button" class="edit" title="修改帳本名稱" aria-label="修改帳本名稱" onclick="renameTrip('${id}', event)">✎</button>
+        ${pendingDeleteTripId === id
+          ? `<button type="button" class="del" style="opacity:1" title="再次點擊確認刪除" onclick="deleteTrip('${id}', event)">確定？</button><button type="button" class="edit" style="opacity:1" onclick="cancelDeleteTrip(event)">取消</button>`
+          : `<button type="button" class="del" title="刪除帳本" aria-label="刪除帳本" onclick="deleteTrip('${id}', event)">✕</button>`}
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function fmt(n){
+  return n.toLocaleString(undefined,{minimumFractionDigits:0, maximumFractionDigits:2});
+}
+
+function renderMain(){
+  const main = document.getElementById('main');
+  const tripId = state.activeTripId;
+  if(!tripId || !state.trips[tripId]){
+    main.innerHTML = `<div class="empty-state">
+      <h2>還沒有旅程紀錄</h2>
+      <p>從左側新增一個旅程，開始記錄開銷並自動結算誰該付給誰。</p>
+    </div>`;
+    return;
+  }
+  const trip = state.trips[tripId];
+  const balances = computeBalances(trip);
+  const settlement = computeSettlement(balances);
+  const total = trip.expenses.reduce((s,e)=>s+e.amount,0);
+
+  const catTotals = {};
+  trip.expenses.forEach(e=>{ catTotals[e.category] = (catTotals[e.category]||0) + e.amount; });
+  const maxCat = Math.max(1, ...Object.values(catTotals));
+
+  main.innerHTML = `
+    <div class="trip-header">
+      <div>
+        <div class="eyebrow">旅程總開銷</div>
+        <h2>${escapeHtml(trip.name)}</h2>
+      </div>
+      <div class="amt" style="font-size:22px;">$${fmt(total)}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">參與人員</div>
+      <div class="people-row" id="peopleRow">
+        ${trip.participants.length ? trip.participants.map(p=>`
+          <span class="chip">${escapeHtml(p)} <span class="x" onclick="removeParticipant('${tripId}','${escapeHtml(p)}')">✕</span></span>
+        `).join('') : '<span class="empty-note">先新增這趟旅程的參與人員</span>'}
+      </div>
+      <div class="inline-form">
+        <input id="newParticipant" placeholder="輸入姓名" onkeydown="if(event.key==='Enter') addParticipant('${tripId}')"/>
+        <button class="btn" onclick="addParticipant('${tripId}')">新增人員</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">新增一筆開銷</div>
+      <div class="expense-form">
+        <div class="form-grid">
+          <div>
+            <label>項目</label>
+            <input id="expItem" placeholder="例：午餐"/>
+          </div>
+          <div>
+            <label>金額</label>
+            <input id="expAmount" type="number" placeholder="0" min="0" step="0.01"/>
+          </div>
+          <div>
+            <label>類別</label>
+            <select id="expCategory">
+              ${CATEGORIES.map(c=>`<option value="${c.key}">${c.key}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label>付款人</label>
+            <select id="expPayer">
+              <option value="">請選擇</option>
+              ${trip.participants.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <label style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-soft);">需負擔的人</label>
+        <div class="split-box">
+          ${trip.participants.map(p=>`
+            <label><input type="checkbox" class="split-checkbox" value="${escapeHtml(p)}"/> ${escapeHtml(p)}</label>
+          `).join('') || '<span class="empty-note">請先新增參與人員</span>'}
+          <span class="split-actions">
+            <button class="link-btn" onclick="toggleAllSplit('${tripId}', true)">全選</button>
+            <button class="link-btn" onclick="toggleAllSplit('${tripId}', false)">清空</button>
+          </span>
+        </div>
+        <div class="submit-row">
+          <button class="btn" onclick="submitExpense('${tripId}')">加入這筆開銷</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">開銷明細</div>
+      ${trip.expenses.length ? `
+      <table>
+        <thead><tr>
+          <th>項目</th><th>類別</th><th>付款人</th><th>需負擔的人</th><th style="text-align:right;">金額</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${trip.expenses.slice().reverse().map(e=>`
+            <tr>
+              <td>${escapeHtml(e.item)}</td>
+              <td><span class="cat-tag" style="background:${catColor(e.category)}22; color:${catColor(e.category)};">${escapeHtml(e.category)}</span></td>
+              <td>${escapeHtml(e.payer)}</td>
+              <td class="split-list">${e.splitAmong.map(escapeHtml).join('、')}</td>
+              <td class="amt">$${fmt(e.amount)}</td>
+              <td><span class="del-row" onclick="deleteExpense('${tripId}','${e.id}')">刪除</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>` : '<div class="empty-note">尚無開銷紀錄</div>'}
+    </div>
+
+    <div class="section">
+      <div class="section-title">類別總覽</div>
+      ${Object.keys(catTotals).length ? `
+      <div class="cat-summary">
+        ${CATEGORIES.filter(c=>catTotals[c.key]).map(c=>`
+          <div class="cat-bar-row">
+            <div class="cat-label">${c.key}</div>
+            <div class="cat-track"><div class="cat-fill" style="width:${(catTotals[c.key]/maxCat*100).toFixed(1)}%; background:${c.color};"></div></div>
+            <div class="cat-amt">$${fmt(catTotals[c.key])}</div>
+          </div>
+        `).join('')}
+      </div>` : '<div class="empty-note">尚無資料</div>'}
+    </div>
+
+    <div class="section">
+      <div class="section-title">每人淨額（正 = 該收回，負 = 該付出）</div>
+      <div class="balance-grid">
+        ${Object.entries(balances).map(([name,val])=>{
+          const r = Math.round(val*100)/100;
+          const cls = r>0.005 ? 'pos' : (r<-0.005 ? 'neg' : 'zero');
+          const hint = r>0.005 ? '應收回' : (r<-0.005 ? '應付出' : '已平衡');
+          return `<div class="balance-card ${cls}">
+            <div class="name">${escapeHtml(name)}</div>
+            <div class="val">${r>=0?'+':''}$${fmt(Math.abs(r))}</div>
+            <div class="hint">${hint}</div>
+          </div>`;
+        }).join('') || '<div class="empty-note">尚無資料</div>'}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">結算表：誰該付給誰</div>
+      ${settlement.length ? `
+      <div class="settlement-list">
+        ${settlement.map(s=>`
+          <div class="settle-row">
+            <span class="from">${escapeHtml(s.from)}</span>
+            <span class="arrow">→</span>
+            <span class="to">${escapeHtml(s.to)}</span>
+            <span class="amount">$${fmt(s.amount)}</span>
+          </div>
+        `).join('')}
+      </div>` : `<div class="all-settled">${trip.expenses.length ? '目前帳務已全部結清 ✓' : '新增開銷後這裡會自動算出結算表'}</div>`}
+    </div>
+  `;
+}
+
+loadState();
+</script>
+</body>
+</html>
