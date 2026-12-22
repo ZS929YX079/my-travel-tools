@@ -374,6 +374,7 @@
 const STORAGE_KEY = 'travel-ledger-data';
 let state = { trips: {}, activeTripId: null };
 let pendingDeleteTripId = null;
+let editingTripId = null;
 
 function uid(){ return Math.random().toString(36).slice(2,10); }
 
@@ -453,6 +454,7 @@ function deleteTrip(id, ev){
     return;
   }
   delete state.trips[id];
+  if(editingTripId === id) editingTripId = null;
   pendingDeleteTripId = null;
   const ids = Object.keys(state.trips);
   state.activeTripId = ids.length ? ids[0] : null;
@@ -468,15 +470,40 @@ function cancelDeleteTrip(ev){
 
 function renameTrip(id, ev){
   if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  if(!state.trips[id]) return;
+  pendingDeleteTripId = null;
+  editingTripId = id;
+  renderSidebar();
+  const input = document.getElementById('renameTripInput');
+  if(input){
+    input.focus();
+    input.select();
+  }
+}
+
+function saveTripName(id, ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
   const trip = state.trips[id];
-  if(!trip) return;
-  const nextName = window.prompt('請輸入新的帳本名稱：', trip.name);
-  if(nextName === null) return;
-  const name = nextName.trim();
-  if(!name){ alert('帳本名稱不能為空白'); return; }
+  const input = document.getElementById('renameTripInput');
+  if(!trip || !input) return;
+  const name = input.value.trim();
+  if(!name){
+    input.setCustomValidity('帳本名稱不能為空白');
+    input.reportValidity();
+    input.setCustomValidity('');
+    input.focus();
+    return;
+  }
   trip.name = name;
+  editingTripId = null;
   saveState();
   render();
+}
+
+function cancelRenameTrip(ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  editingTripId = null;
+  renderSidebar();
 }
 
 function selectTrip(id){
@@ -595,8 +622,21 @@ function renderSidebar(){
   list.innerHTML = ids.map(id=>{
     const t = state.trips[id];
     const active = id===state.activeTripId ? 'active' : '';
+    if(editingTripId === id){
+      return `<div class="trip-item ${active}" style="cursor:default" onclick="event.stopPropagation()">
+        <input id="renameTripInput" type="text" value="${escapeHtml(t.name)}"
+          aria-label="新的帳本名稱"
+          style="min-width:0;width:100%;padding:6px 7px;border:1px solid var(--brass);border-radius:2px;background:#f2ede0;color:var(--ink);font:inherit;"
+          onkeydown="if(event.key==='Enter'){saveTripName('${id}',event)}else if(event.key==='Escape'){cancelRenameTrip(event)}"
+          onclick="event.stopPropagation()" />
+        <span class="trip-actions" style="opacity:1">
+          <button type="button" class="edit" style="opacity:1;color:#b9d8c8" title="儲存名稱" onclick="saveTripName('${id}',event)">✓</button>
+          <button type="button" class="del" style="opacity:1" title="取消修改" onclick="cancelRenameTrip(event)">✕</button>
+        </span>
+      </div>`;
+    }
     return `<div class="trip-item ${active}" onclick="selectTrip('${id}')">
-      <span>${escapeHtml(t.name)}</span>
+      <span style="min-width:0;overflow-wrap:anywhere">${escapeHtml(t.name)}</span>
       <span class="trip-actions">
         <button type="button" class="edit" title="修改帳本名稱" aria-label="修改帳本名稱" onclick="renameTrip('${id}', event)">✎</button>
         ${pendingDeleteTripId === id
